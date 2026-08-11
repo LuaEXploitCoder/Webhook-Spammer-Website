@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Discord Webhook Spammer</title>
+
+  <style>
+    :root {
+      --background: #0f1117;
+      --card: #181b25;
+      --input: #252936;
+      --border: #363b4d;
+      --text: #f5f7ff;
+      --muted: #a9afc1;
+      --purple: #5865f2;
+      --purple-hover: #4752c4;
+      --red: #ed4245;
+      --red-hover: #c93437;
+      --green: #3ba55d;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      padding: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: Arial, Helvetica, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at top, #29336d 0%, transparent 40%),
+        var(--background);
+    }
+
+    .container { width: 100%; max-width: 650px; }
+
+    .card {
+      padding: 30px;
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      background: rgba(24, 27, 37, 0.97);
+      box-shadow: 0 20px 60px rgba(0,0,0,0.4);
+    }
+
+    h1 { margin: 0 0 8px; text-align: center; font-size: 28px; }
+
+    .description {
+      margin: 0 0 25px;
+      color: var(--muted);
+      text-align: center;
+      line-height: 1.5;
+    }
+
+    label { display: block; margin: 17px 0 8px; font-weight: bold; }
+
+    input, textarea {
+      width: 100%;
+      padding: 12px 13px;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      outline: none;
+      background: var(--input);
+      color: var(--text);
+      font: inherit;
+    }
+
+    input:focus, textarea:focus {
+      border-color: var(--purple);
+      box-shadow: 0 0 0 3px rgba(88,101,242,0.2);
+    }
+
+    textarea { min-height: 120px; resize: vertical; }
+
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+
+    .hint { margin-top: 6px; color: var(--muted); font-size: 12px; line-height: 1.4; }
+
+    /* ── File upload drop zone ── */
+    .drop-zone {
+      margin-top: 4px;
+      padding: 18px;
+      border: 2px dashed var(--border);
+      border-radius: 9px;
+      background: var(--input);
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      position: relative;
+    }
+
+    .drop-zone:hover, .drop-zone.drag-over {
+      border-color: var(--purple);
+      background: rgba(88,101,242,0.06);
+    }
+
+    .drop-zone input[type="file"] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+      width: 100%;
+      height: 100%;
+      padding: 0;
+      border: none;
+    }
+
+    .drop-zone-text { color: var(--muted); font-size: 14px; pointer-events: none; }
+    .drop-zone-text strong { color: var(--text); display: block; margin-bottom: 4px; }
+
+    .file-badge {
+      display: none;
+      align-items: center;
+      gap: 10px;
+      margin-top: 10px;
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #20232e;
+      font-size: 13px;
+    }
+
+    .file-badge.visible { display: flex; }
+
+    .file-badge-name {
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .file-badge-size { color: var(--muted); white-space: nowrap; }
+
+    .file-clear {
+      background: none;
+      border: none;
+      color: var(--red);
+      font-size: 18px;
+      line-height: 1;
+      cursor: pointer;
+      padding: 0 2px;
+      flex-shrink: 0;
+    }
+
+    .file-clear:hover { color: var(--red-hover); }
+
+    .file-mode-hint {
+      margin-top: 8px;
+      padding: 10px 12px;
+      border: 1px solid #2d3a52;
+      border-radius: 8px;
+      background: rgba(88,101,242,0.07);
+      color: #9ba8e0;
+      font-size: 12px;
+      line-height: 1.5;
+      display: none;
+    }
+
+    .file-mode-hint.visible { display: block; }
+
+    /* ── Buttons ── */
+    .button-row { display: flex; gap: 12px; margin-top: 25px; }
+
+    button {
+      flex: 1;
+      padding: 13px;
+      border: 0;
+      border-radius: 9px;
+      color: white;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.1s;
+    }
+
+    button:active { transform: scale(0.98); }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    #sendButton { background: var(--purple); }
+    #sendButton:hover:not(:disabled) { background: var(--purple-hover); }
+    #stopButton { background: var(--red); }
+    #stopButton:hover:not(:disabled) { background: var(--red-hover); }
+
+    #status {
+      min-height: 22px;
+      margin-top: 17px;
+      text-align: center;
+      font-weight: bold;
+    }
+
+    .success { color: var(--green); }
+    .error   { color: var(--red);   }
+
+    /* ── Preview ── */
+    .preview {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      margin-top: 24px;
+      padding: 13px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #20232e;
+    }
+
+    .preview img {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      object-fit: cover;
+      background: #303442;
+      flex-shrink: 0;
+    }
+
+    .preview-name  { font-weight: bold; }
+
+    .preview-message {
+      margin-top: 4px;
+      color: var(--muted);
+      word-break: break-word;
+      white-space: pre-wrap;
+      font-size: 14px;
+    }
+
+    .preview-file-tag {
+      display: inline-block;
+      margin-top: 6px;
+      padding: 4px 9px;
+      border-radius: 6px;
+      background: rgba(88,101,242,0.18);
+      color: #9ba8e0;
+      font-size: 12px;
+    }
+
+    @media (max-width: 560px) {
+      .card { padding: 22px; }
+      .row, .button-row { grid-template-columns: 1fr; flex-direction: column; }
+    }
+  </style>
+</head>
+
+<body>
+<main class="container">
+  <section class="card">
+    <h1>Discord Webhook Spammer</h1>
+    <p class="description">Send a message repeatedly using a custom webhook name and avatar.</p>
+
+    <form id="webhookForm">
+
+      <label for="webhookUrl">Webhook URL</label>
+      <input id="webhookUrl" type="url" required autocomplete="off"
+             placeholder="https://discord.com/api/webhooks/..." />
+
+      <div class="row">
+        <div>
+          <label for="webhookName">Webhook name</label>
+          <input id="webhookName" type="text" maxlength="80" placeholder="My Webhook" />
+        </div>
+        <div>
+          <label for="avatarUrl">Profile picture URL</label>
+          <input id="avatarUrl" type="url" placeholder="https://example.com/avatar.png" />
+        </div>
+      </div>
+      <div class="hint">The profile picture must be a direct, publicly accessible image URL.</div>
+
+      <label for="message">Message</label>
+      <textarea id="message" maxlength="2000"
+                placeholder="Type your Discord message (optional if sending a file)..."></textarea>
+      <div class="hint">Discord messages can contain up to 2,000 characters.</div>
+
+      <!-- File upload -->
+      <label>Attach file <span style="color:var(--muted);font-weight:normal">(optional)</span></label>
+      <div class="drop-zone" id="dropZone">
+        <input type="file" id="fileInput" />
+        <div class="drop-zone-text">
+          <strong>Click to choose a file</strong>
+          or drag and drop it here
+        </div>
+      </div>
+
+      <div class="file-badge" id="fileBadge">
+        <span id="fileBadgeName" class="file-badge-name"></span>
+        <span id="fileBadgeSize" class="file-badge-size"></span>
+        <button type="button" class="file-clear" id="fileClear" title="Remove file">✕</button>
+      </div>
+
+      <div class="file-mode-hint" id="fileModeHint">
+        Files are sent as multipart/form-data attachments — exactly as Discord's API expects.
+        Text in the message box will be sent alongside the file.
+      </div>
+
+      <label for="delay">Delay between messages</label>
+      <input id="delay" type="number" min="0" max="10000" step="1" value="1000" required />
+      <div class="hint">Enter a delay from 0 to 10,000 milliseconds.</div>
+
+      <div class="button-row">
+        <button id="sendButton" type="submit">Start Sending</button>
+        <button id="stopButton" type="button" disabled>Stop</button>
+      </div>
+    </form>
+
+    <!-- Preview -->
+    <div class="preview">
+      <img id="previewAvatar" alt="Webhook avatar preview" />
+      <div>
+        <div id="previewName" class="preview-name">My Webhook</div>
+        <div id="previewMessage" class="preview-message">Your message preview will appear here.</div>
+        <div id="previewFileTag" class="preview-file-tag" style="display:none"></div>
+      </div>
+    </div>
+
+    <div id="status"></div>
+  </section>
+</main>
+
+<script>
+  const form           = document.getElementById("webhookForm");
+  const webhookUrlInput= document.getElementById("webhookUrl");
+  const webhookNameInput=document.getElementById("webhookName");
+  const avatarUrlInput = document.getElementById("avatarUrl");
+  const messageInput   = document.getElementById("message");
+  const delayInput     = document.getElementById("delay");
+  const fileInput      = document.getElementById("fileInput");
+  const dropZone       = document.getElementById("dropZone");
+  const fileBadge      = document.getElementById("fileBadge");
+  const fileBadgeName  = document.getElementById("fileBadgeName");
+  const fileBadgeSize  = document.getElementById("fileBadgeSize");
+  const fileClear      = document.getElementById("fileClear");
+  const fileModeHint   = document.getElementById("fileModeHint");
+  const sendButton     = document.getElementById("sendButton");
+  const stopButton     = document.getElementById("stopButton");
+  const previewAvatar  = document.getElementById("previewAvatar");
+  const previewName    = document.getElementById("previewName");
+  const previewMessage = document.getElementById("previewMessage");
+  const previewFileTag = document.getElementById("previewFileTag");
+  const status         = document.getElementById("status");
+
+  let isSending      = false;
+  let currentRequest = null;
+  let delayTimer     = null;
+  let sentCount      = 0;
+  let selectedFile   = null;
+
+  const defaultAvatar =
+    "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100'%3E%3Crect width='100' height='100' fill='%23303442'/%3E%3Ccircle cx='50' cy='40' r='18' fill='%23a9afc1'/%3E%3Cpath d='M20 90c4-22 56-22 60 0' fill='%23a9afc1'/%3E%3C/svg%3E";
+
+  previewAvatar.src = defaultAvatar;
+
+  // ── Preview update ──────────────────────────────────────────
+  function updatePreview() {
+    previewName.textContent    = webhookNameInput.value.trim() || "My Webhook";
+    previewMessage.textContent = messageInput.value.trim() || (selectedFile ? "" : "Your message preview will appear here.");
+    previewAvatar.src          = avatarUrlInput.value.trim() || defaultAvatar;
+
+    if (selectedFile) {
+      previewFileTag.style.display = "inline-block";
+      previewFileTag.textContent   = "📎 " + selectedFile.name;
+    } else {
+      previewFileTag.style.display = "none";
+    }
+  }
+
+  webhookNameInput.addEventListener("input", updatePreview);
+  avatarUrlInput.addEventListener("input",   updatePreview);
+  messageInput.addEventListener("input",     updatePreview);
+  previewAvatar.addEventListener("error",    () => { previewAvatar.src = defaultAvatar; });
+
+  // ── File selection ──────────────────────────────────────────
+  function formatBytes(bytes) {
+    if (bytes < 1024)        return bytes + " B";
+    if (bytes < 1048576)     return (bytes / 1024).toFixed(1) + " KB";
+    return (bytes / 1048576).toFixed(2) + " MB";
+  }
+
+  function applyFile(file) {
+    if (!file) return;
+    selectedFile            = file;
+    fileBadgeName.textContent = file.name;
+    fileBadgeSize.textContent = formatBytes(file.size);
+    fileBadge.classList.add("visible");
+    fileModeHint.classList.add("visible");
+    updatePreview();
+  }
+
+  function clearFile() {
+    selectedFile = null;
+    fileInput.value = "";
+    fileBadge.classList.remove("visible");
+    fileModeHint.classList.remove("visible");
+    updatePreview();
+  }
+
+  fileInput.addEventListener("change", () => {
+    if (fileInput.files[0]) applyFile(fileInput.files[0]);
+  });
+
+  fileClear.addEventListener("click", clearFile);
+
+  // Drag-and-drop
+  dropZone.addEventListener("dragover", (e) => {
+    e.preventDefault();
+    dropZone.classList.add("drag-over");
+  });
+
+  dropZone.addEventListener("dragleave", () => {
+    dropZone.classList.remove("drag-over");
+  });
+
+  dropZone.addEventListener("drop", (e) => {
+    e.preventDefault();
+    dropZone.classList.remove("drag-over");
+    const file = e.dataTransfer.files[0];
+    if (file) applyFile(file);
+  });
+
+  // ── Send ────────────────────────────────────────────────────
+  async function sendOnce(webhookUrl, username, avatarUrl, message) {
+    currentRequest = new AbortController();
+
+    let body, headers = {};
+
+    if (selectedFile) {
+      // Multipart — Discord accepts files this way
+      const fd = new FormData();
+
+      const payload = { content: message || undefined, username, allowed_mentions: { parse: [] } };
+      if (avatarUrl) payload.avatar_url = avatarUrl;
+
+      fd.append("payload_json", JSON.stringify(payload));
+      fd.append("file", selectedFile, selectedFile.name);
+
+      body = fd;
+      // Let the browser set Content-Type with boundary
+    } else {
+      const payload = { content: message, username, allowed_mentions: { parse: [] } };
+      if (avatarUrl) payload.avatar_url = avatarUrl;
+
+      body    = JSON.stringify(payload);
+      headers = { "Content-Type": "application/json" };
+    }
+
+    const response = await fetch(webhookUrl, {
+      method: "POST",
+      headers,
+      signal: currentRequest.signal,
+      body
+    });
+
+    if (!response.ok) {
+      let errorMessage = "Discord rejected the request.";
+      try {
+        const errorData = await response.json();
+        if (errorData.message) errorMessage += " " + errorData.message;
+      } catch { /* ignore */ }
+      throw new Error(errorMessage);
+    }
+  }
+
+  function waitWithStop(ms) {
+    return new Promise((resolve) => {
+      delayTimer = setTimeout(() => { delayTimer = null; resolve(); }, ms);
+    });
+  }
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (isSending) return;
+
+    const webhookUrl = webhookUrlInput.value.trim();
+    const username   = webhookNameInput.value.trim() || "My Webhook";
+    const avatarUrl  = avatarUrlInput.value.trim();
+    const message    = messageInput.value.trim();
+    const delay      = Number(delayInput.value);
+
+    if (!webhookUrl.startsWith("https://discord.com/api/webhooks/")) {
+      showStatus("Please enter a valid Discord webhook URL.", true); return;
+    }
+
+    if (!message && !selectedFile) {
+      showStatus("Enter a message or attach a file.", true); return;
+    }
+
+    if (!Number.isInteger(delay) || delay < 0 || delay > 10000) {
+      showStatus("Delay must be a whole number from 0 to 10,000 milliseconds.", true); return;
+    }
+
+    isSending  = true;
+    sentCount  = 0;
+
+    sendButton.disabled    = true;
+    stopButton.disabled    = false;
+    sendButton.textContent = "Sending...";
+    showStatus("Starting...", false);
+
+    try {
+      while (isSending) {
+        await sendOnce(webhookUrl, username, avatarUrl, message);
+        sentCount++;
+        showStatus(`Messages sent: ${sentCount}.`, false);
+        if (isSending && delay > 0) await waitWithStop(delay);
+      }
+    } catch (error) {
+      if (isSending) showStatus(error.message || "Could not send the message.", true);
+    } finally {
+      isSending      = false;
+      currentRequest = null;
+      if (delayTimer) { clearTimeout(delayTimer); delayTimer = null; }
+      sendButton.disabled    = false;
+      stopButton.disabled    = true;
+      sendButton.textContent = "Start Sending";
+    }
+  });
+
+  stopButton.addEventListener("click", () => {
+    if (!isSending) return;
+    isSending = false;
+    if (currentRequest) currentRequest.abort();
+    if (delayTimer)     { clearTimeout(delayTimer); delayTimer = null; }
+    showStatus(`Stopped after ${sentCount} message${sentCount === 1 ? "" : "s"}.`, false);
+    sendButton.disabled    = false;
+    stopButton.disabled    = true;
+    sendButton.textContent = "Start Sending";
+  });
+
+  function showStatus(message, isError) {
+    status.textContent = message;
+    status.className   = message ? (isError ? "error" : "success") : "";
+  }
+
+  updatePreview();
+</script>
+</body>
+</html>
